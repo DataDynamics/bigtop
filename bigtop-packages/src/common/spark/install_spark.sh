@@ -141,10 +141,11 @@ cp -r $DIST_DIR/* $PREFIX/$LIB_DIR
 
 ln -s $LIB_DIR/examples $PREFIX/$DOC_DIR/
 
-# External libraries not included in dist
+# External libraries not included in dist.
+# The connector modules live under connector/ in the Spark source tree (formerly external/).
 find_external_modules() {
   # If corresponding assembly sub-module exists, copy the assembly jar instead of the non-assembly jar
-  find ${BUILD_DIR}/external -mindepth 1 -maxdepth 1 -not -name '*-assembly' \
+  find ${BUILD_DIR}/connector -mindepth 1 -maxdepth 1 -not -name '*-assembly' \
       -exec sh -c '([ -d "$1/target" ] && echo "$1") || ([ -d "$0/target" ] && echo "$0")' {} {}-assembly \;
 }
 copy_external_jars() {
