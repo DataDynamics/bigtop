@@ -1,6 +1,6 @@
 # SOOP Bigtop 재빌드 절차 (Hadoop 3.5.0 기준)
 
-2026-12-24에 실제로 성공한 절차를 그대로 적은 문서입니다. 대상 OS는 Rocky Linux 9(RPM)입니다.
+2026-12-24에 실제로 성공한 절차를 그대로 적은 문서입니다. 대상 OS는 Rocky Linux 9(RPM)입니다. EL8(RHEL 8 호환)용 빌드는 12절에 따로 적었습니다.
 
 ## 1. 빌드 대상 버전
 
@@ -179,4 +179,104 @@ done
 $DK rm -f bigtop-build
 kill $(cat $B/dockerd/dockerd.pid)     # 빌드 전용 dockerd만 종료
 pkill -f "containerd --config $B/dockerd/containerd.toml"
+```
+
+## 12. EL8 (RHEL 8 호환) 빌드
+
+2026-12-25에 실제로 성공한 절차다. 실제 RHEL 8 이미지는 구독이 필요해서 Rocky Linux 8.10에서 빌드한다. 4.1절의 빌드 전용 Docker와 `B`, `DK` 변수를 그대로 쓰고, 3절의 금지 사항도 똑같이 적용된다. Rocky 9 쪽 작업 디렉터리(`ws`)와 컨테이너(`bigtop-build`)는 건드리지 않는다.
+
+### 12.1 Rocky 9 절차와 다른 점
+
+| 항목 | Rocky 9 | EL8 |
+|---|---|---|
+| 이미지 | `bigtop/slaves:trunk-rockylinux-9` | `bigtop/slaves:trunk-rockylinux-8` |
+| Dockerfile | `soop-build/Dockerfile.slaves` | `soop-build/Dockerfile.puppet-el8`, `soop-build/Dockerfile.slaves-el8` |
+| 작업 디렉터리 | `$B/ws` | `$B/ws-el8` (컨테이너에는 똑같이 `/ws`로 마운트) |
+| 컨테이너 | `bigtop-build` | `bigtop-build-el8` |
+| Maven 저장소 | `$B/m2` | `$B/m2` 공유 (나중에 빌드한 쪽의 Hadoop 등 jar가 덮어쓴다) |
+| RPM 태그 | `.el9` | `.el8` |
+
+EL8에서만 필요한 것 두 가지가 `Dockerfile.slaves-el8`에 들어 있다.
+
+| 문제 | 증상 | 해결 |
+|---|---|---|
+| 기본 GCC 8.5가 `std::filesystem`을 별도 라이브러리(libstdc++fs)로 둔다 | Hadoop `hadoop-hdfs-native-client`에서 `undefined reference to std::filesystem::...` | `gcc-toolset-9` 설치. `hadoop/do-component-build`가 EL8일 때만 `/opt/rh/gcc-toolset-9/enable`을 읽는다 |
+| EPEL 8의 pandoc이 2.0.6이다 | Spark의 SparkR 단계에서 `pandoc version 2.8 or higher is required`, 이어서 `Vignette re-building failed` | pandoc 2.19.2 바이너리를 `/usr/local/bin/pandoc`으로 설치 |
+
+### 12.2 빌드 이미지
+
+Docker Hub에 Rocky 8용 puppet 이미지를 받아 쓰지 않고 둘 다 직접 만든다(puppet 약 3분, slaves 약 55분).
+
+```bash
+$DK images | grep rockylinux-8          # 둘 다 있으면 아래 "주의"만 확인하고 생략
+cd /root/projects/bigtop
+$DK build --network=host --rm -t bigtop/puppet:trunk-rockylinux-8 -f soop-build/Dockerfile.puppet-el8 . \
+  > $B/logs/image-build-puppet-el8.log 2>&1
+$DK build --network=host --rm -t bigtop/slaves:trunk-rockylinux-8 -f soop-build/Dockerfile.slaves-el8 . \
+  > $B/logs/image-build-slaves-el8.log 2>&1
+```
+
+**주의:** 2026-12-25에 만든 `bigtop/slaves:trunk-rockylinux-8` 이미지에는 gcc-toolset-9와 pandoc 2.19.2가 들어 있지 않다. 그날은 돌고 있는 컨테이너 `bigtop-build-el8`에 직접 설치했고, `Dockerfile.slaves-el8`에는 그 뒤에 같은 내용을 적어 넣었다. 이 Dockerfile로 이미지를 다시 만들어 검증한 적은 없다. 그 이미지로 컨테이너를 새로 만들면 아래를 한 번 실행하거나 이미지를 다시 만든다.
+
+```bash
+$DK exec bigtop-build-el8 bash -c 'dnf -y install gcc-toolset-9-gcc gcc-toolset-9-gcc-c++ && cd /usr/src && \
+  wget -q https://github.com/jgm/pandoc/releases/download/2.19.2/pandoc-2.19.2-linux-amd64.tar.gz && \
+  tar -xzf pandoc-2.19.2-linux-amd64.tar.gz && rm -f pandoc-2.19.2-linux-amd64.tar.gz && \
+  ln -sf /usr/src/pandoc-2.19.2/bin/pandoc /usr/local/bin/pandoc'
+```
+
+확인:
+
+```bash
+$DK exec bigtop-build-el8 bash -c 'ls /opt/rh/gcc-toolset-9/enable; pandoc --version | head -1'   # pandoc 2.19.2
+```
+
+### 12.3 소스 동기화와 컨테이너
+
+```bash
+W=$B/ws-el8
+mkdir -p $W/bigtop $W/logs
+rsync -a --exclude build --exclude output --exclude dl --exclude .gradle --exclude .git /root/projects/bigtop/ $W/bigtop/
+cp /root/projects/bigtop/soop-build/run-builds2.sh $W/run-builds2.sh
+[ -d $W/bigtop/dl ] || cp -a $B/ws/bigtop/dl $W/bigtop/dl     # 소스 tarball 재사용(없어도 빌드 때 받는다)
+
+$DK ps --format '{{.Names}}' | grep bigtop-build-el8 || \
+$DK run -d --network host --name bigtop-build-el8 \
+  -v $W:/ws -v $B/m2:/var/lib/jenkins/.m2 \
+  bigtop/slaves:trunk-rockylinux-8 sleep infinity
+
+$DK exec bigtop-build-el8 chown -R jenkins:jenkins /ws
+```
+
+`jenkins`의 uid는 두 이미지 모두 2000이라 `m2`를 같이 써도 권한 문제가 없다. `m2`를 공유하므로 Rocky 9 빌드와 EL8 빌드를 동시에 돌리지 않는다.
+
+### 12.4 빌드 실행
+
+```bash
+$DK exec -d -u jenkins -e HOME=/var/lib/jenkins bigtop-build-el8 \
+  /ws/run-builds2.sh bigtop-utils bigtop-groovy bigtop-jsvc zookeeper hadoop hbase tez hive
+# status.txt에 "END hadoop exit=0"이 찍힌 뒤에 따로 한 번 더 실행해 병렬로 돌린다
+$DK exec -d -u jenkins -e HOME=/var/lib/jenkins bigtop-build-el8 /ws/run-builds2.sh spark flink
+```
+
+진행 확인과 검증은 6절, 7절과 같고 경로만 `$B/ws-el8`로 바꾼다. `.el8`이 아닌 RPM이 섞이지 않았는지도 본다.
+
+```bash
+tail -f $B/ws-el8/logs/status.txt
+find $B/ws-el8/bigtop/output -name '*.rpm' -not -name '*.src.rpm' | grep -vc el8    # 0이어야 한다
+```
+
+2026-12-25 기준 정상 값은 Rocky 9과 같다: hadoop 32, spark 11, hive 9, hbase 7, zookeeper 6, flink 3, bigtop-jsvc 3, tez 1, bigtop-groovy 1, bigtop-utils 1 (합계 74).
+
+소요 시간(Maven 저장소가 채워진 상태): Hadoop 39분, Spark 1시간 39분, Flink 20분, Hive 16분, HBase 13분, Tez 3분, 나머지 각 2분 이하.
+
+### 12.5 EL8 미해결 사항
+
+- 빌드만 했고 RHEL 8에 설치·기동하는 시험은 하지 않았다. Rocky 8에서 만든 RPM이다.
+- `Dockerfile.slaves-el8`의 gcc-toolset-9, pandoc 단계는 이미지 재빌드로 검증하지 않았다(12.2).
+
+### 12.6 정리 (필요할 때만)
+
+```bash
+$DK rm -f bigtop-build-el8
 ```
