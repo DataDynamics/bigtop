@@ -22,6 +22,15 @@ BIGTOP_PREFERRED_JAVA_VERSION=${BIGTOP_PREFERRED_JAVA_VERSION:-17}
 export JAVA_HOME="/usr/lib/jvm/java-${BIGTOP_PREFERRED_JAVA_VERSION}"
 export PATH=$JAVA_HOME/bin:$PATH
 
+# The native HDFS client uses std::filesystem, which GCC 8 (the EL8 default) keeps in a
+# separate libstdc++fs that the Hadoop CMake files do not link. Use GCC 9 there, as
+# Hadoop's own BUILDING.txt does for CentOS 8.
+if [ -f /opt/rh/gcc-toolset-9/enable ] && [ "$(rpm --eval '%{?rhel}')" = "8" ]; then
+  set +ex
+  . /opt/rh/gcc-toolset-9/enable
+  set -ex
+fi
+
 ######################################################################
 # BIGTOP-2288 Please remove this patch when maven repository is updated
 # with version of leveldbjni-all library that is not x86 specific
