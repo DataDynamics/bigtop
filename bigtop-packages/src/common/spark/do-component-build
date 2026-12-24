@@ -16,20 +16,24 @@
 
 set -ex
 
+# Hadoop 3.5.0 artifacts are Java 17 bytecode, so components linking against it need Java 17 or later.
+# Use Java 17 unless BIGTOP_PREFERRED_JAVA_VERSION is set.
+BIGTOP_PREFERRED_JAVA_VERSION=${BIGTOP_PREFERRED_JAVA_VERSION:-17}
+export JAVA_HOME="/usr/lib/jvm/java-${BIGTOP_PREFERRED_JAVA_VERSION}"
+export PATH=$JAVA_HOME/bin:$PATH
+
 . `dirname $0`/bigtop.bom
 
 BUILD_OPTS="-Divy.home=${HOME}/.ivy2 -Dsbt.ivy.home=${HOME}/.ivy2 -Duser.home=${HOME} \
             -Drepo.maven.org=$IVY_MIRROR_PROP \
             -Dreactor.repo=file://${HOME}/.m2/repository \
             -Dhadoop.version=$HADOOP_VERSION \
-            -Dkafka.version=$KAFKA_VERSION \
             -Dzookeeper.version=$ZOOKEEPER_VERSION \
             -Dyarn.version=$HADOOP_VERSION \
             -Pyarn -Phadoop-3 \
             -Phive -Phive-thriftserver \
             -Psparkr -Pkubernetes \
             -Pscala-${SCALA_VERSION%.*} \
-            -Dguava.version=27.0-jre \
             $SPARK_BUILD_OPTS"
 
 # BIGTOP-3762

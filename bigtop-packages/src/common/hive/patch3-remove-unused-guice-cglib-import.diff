@@ -1,0 +1,12 @@
+Drop an unused import of a Guice-internal cglib class, which does not exist in the Guice version used by Hadoop 3.5.0.
+
+--- a/ql/src/java/org/apache/hadoop/hive/ql/plan/ReplTxnWork.java	2026-12-24 19:33:11.975213273 +0900
++++ b/ql/src/java/org/apache/hadoop/hive/ql/plan/ReplTxnWork.java	2026-12-24 19:33:11.985939311 +0900
+@@ -19,7 +19,6 @@
+ 
+ import java.io.Serializable;
+ 
+-import com.google.inject.internal.cglib.core.$MethodInfoTransformer;
+ import org.apache.hadoop.hive.metastore.api.ReplLastIdInfo;
+ import org.apache.hadoop.hive.metastore.api.TxnToWriteId;
+ import org.apache.hadoop.hive.metastore.api.WriteEventInfo;

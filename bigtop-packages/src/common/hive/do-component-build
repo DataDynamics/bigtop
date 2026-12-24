@@ -16,15 +16,19 @@
 
 set -ex
 
+# Hadoop 3.5.0 artifacts are Java 17 bytecode, so components linking against it need Java 17 or later.
+# Use Java 17 unless BIGTOP_PREFERRED_JAVA_VERSION is set.
+BIGTOP_PREFERRED_JAVA_VERSION=${BIGTOP_PREFERRED_JAVA_VERSION:-17}
+export JAVA_HOME="/usr/lib/jvm/java-${BIGTOP_PREFERRED_JAVA_VERSION}"
+export PATH=$JAVA_HOME/bin:$PATH
+
 . `dirname ${0}`/bigtop.bom
 
 HIVE_MAVEN_OPTS=" -Dhbase.version=$HBASE_VERSION \
 -Dzookeeper.version=$ZOOKEEPER_VERSION \
 -Dhadoop.version=$HADOOP_VERSION \
 -DskipTests \
--Dtez.version=${TEZ_VERSION} \
--Dguava.version=27.0-jre \
--Dcurator.version=4.2.0
+-Dtez.version=${TEZ_VERSION}
 "
 
 mvn ${HIVE_MAVEN_OPTS} clean install ${EXTRA_GOALS} -Pdist "$@"

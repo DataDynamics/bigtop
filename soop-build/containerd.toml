@@ -1,0 +1,9 @@
+version = 2
+root = "/data1/projects/soop-bigtop/dockerd/ctrd-root"
+state = "/data1/projects/soop-bigtop/dockerd/ctrd-state"
+[grpc]
+  address = "/data1/projects/soop-bigtop/dockerd/containerd.sock"
+[ttrpc]
+  address = "/data1/projects/soop-bigtop/dockerd/containerd.sock.ttrpc"
+[debug]
+  address = ""

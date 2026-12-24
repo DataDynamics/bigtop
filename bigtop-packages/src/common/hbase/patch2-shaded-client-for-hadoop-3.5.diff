@@ -1,0 +1,72 @@
+Keep the shaded client jars clean when building against Hadoop 3.5.0, which brings in
+Jersey 2 / HK2 and the Jakarta-named javax API artifacts instead of Jersey 1.
+
+diff -ruN a/hbase-shaded/hbase-shaded-client/pom.xml b/hbase-shaded/hbase-shaded-client/pom.xml
+--- a/hbase-shaded/hbase-shaded-client/pom.xml	2026-12-24 19:30:10.670045565 +0900
++++ b/hbase-shaded/hbase-shaded-client/pom.xml	2026-12-24 19:30:10.883214525 +0900
+@@ -70,6 +70,11 @@
+                   <exclude>jakarta.annotation:jakarta.annotation-api</exclude>
+                   <exclude>jakarta.validation:jakarta.validation-api</exclude>
+                   <exclude>org.glassfish.hk2.external:jakarta.inject</exclude>
++                  <!-- Hadoop 3.5.0 (Jersey 2 and Jakarta EE API artifacts) -->
++                  <exclude>jakarta.xml.bind:*</exclude>
++                  <exclude>jakarta.servlet.jsp:*</exclude>
++                  <exclude>jakarta.activation:*</exclude>
++                  <exclude>com.sun.activation:*</exclude>
+                   <!--
+                        Tell the shade plugin that in this case we want to include hadoop
+                        by leaving out the exclude.
+diff -ruN a/hbase-shaded/hbase-shaded-testing-util/pom.xml b/hbase-shaded/hbase-shaded-testing-util/pom.xml
+--- a/hbase-shaded/hbase-shaded-testing-util/pom.xml	2026-12-24 19:30:10.684249930 +0900
++++ b/hbase-shaded/hbase-shaded-testing-util/pom.xml	2026-12-24 19:30:10.883368123 +0900
+@@ -121,6 +121,11 @@
+                   <exclude>jakarta.annotation:jakarta.annotation-api</exclude>
+                   <exclude>jakarta.validation:jakarta.validation-api</exclude>
+                   <exclude>org.glassfish.hk2.external:jakarta.inject</exclude>
++                  <!-- Hadoop 3.5.0 (Jersey 2 and Jakarta EE API artifacts) -->
++                  <exclude>jakarta.xml.bind:*</exclude>
++                  <exclude>jakarta.servlet.jsp:*</exclude>
++                  <exclude>jakarta.activation:*</exclude>
++                  <exclude>com.sun.activation:*</exclude>
+                   <!--
+                                       Tell the shade plugin that in this case we want to include hadoop
+                                       by leaving out the exclude.
+diff -ruN a/hbase-shaded/pom.xml b/hbase-shaded/pom.xml
+--- a/hbase-shaded/pom.xml	2026-12-24 19:30:10.655388843 +0900
++++ b/hbase-shaded/pom.xml	2026-12-24 19:30:10.883008180 +0900
+@@ -116,6 +116,11 @@
+                     <exclude>jakarta.annotation:jakarta.annotation-api</exclude>
+                     <exclude>jakarta.validation:jakarta.validation-api</exclude>
+                     <exclude>org.glassfish.hk2.external:jakarta.inject</exclude>
++                    <!-- Hadoop 3.5.0 (Jersey 2 and Jakarta EE API artifacts) -->
++                    <exclude>jakarta.xml.bind:*</exclude>
++                    <exclude>jakarta.servlet.jsp:*</exclude>
++                    <exclude>jakarta.activation:*</exclude>
++                    <exclude>com.sun.activation:*</exclude>
+                     <!-- default to excluding Hadoop, have module that want
+                          to include it redefine the exclude list -->
+                     <exclude>org.apache.hadoop:*</exclude>
+@@ -137,6 +142,23 @@
+                 </artifactSet>
+                 <relocations>
+                   <!-- top level com not including sun-->
++                  <!-- Jersey 2 stack pulled in by Hadoop 3.5.0 -->
++                  <relocation>
++                    <pattern>org.glassfish</pattern>
++                    <shadedPattern>${shaded.prefix}.org.glassfish</shadedPattern>
++                  </relocation>
++                  <relocation>
++                    <pattern>org.jvnet</pattern>
++                    <shadedPattern>${shaded.prefix}.org.jvnet</shadedPattern>
++                  </relocation>
++                  <relocation>
++                    <pattern>jersey.repackaged</pattern>
++                    <shadedPattern>${shaded.prefix}.jersey.repackaged</shadedPattern>
++                  </relocation>
++                  <relocation>
++                    <pattern>com.sun.research</pattern>
++                    <shadedPattern>${shaded.prefix}.com.sun.research</shadedPattern>
++                  </relocation>
+                   <relocation>
+                     <pattern>com.sun.istack</pattern>
+                     <shadedPattern>${shaded.prefix}.com.sun.istack</shadedPattern>
