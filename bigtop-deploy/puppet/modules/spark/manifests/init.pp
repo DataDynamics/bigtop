@@ -208,6 +208,8 @@ class spark {
       $spark_hadoop_javax_jdo_option_ConnectionDriverName = undef,
       $spark_hive_server2_thrift_port = undef,
       $spark_sql_warehouse_dir = undef,
+      $hive_metastore_version = undef,
+      $hive_metastore_jars_path = undef,
       $master_url = undef,
       $master_host = $fqdn,
       $zookeeper_connection_string = undef,
@@ -232,6 +234,15 @@ class spark {
 
     package { 'spark-core':
       ensure => latest,
+    }
+
+    # The templates point Spark at the standalone master only when the standalone
+    # roles are deployed on this node, and at YARN otherwise. The roles belong to
+    # spark::deploy, so they are not visible to the templates as @roles.
+    $deploy_roles = getvar('spark::deploy::roles')
+    $standalone = $deploy_roles ? {
+      Array   => !empty(intersection($deploy_roles, ['spark-master', 'spark-worker'])),
+      default => false,
     }
 
     if $zookeeper_connection_string == undef {

@@ -21,6 +21,10 @@ $jdk_preinstalled = hiera("bigtop::jdk_preinstalled", false)
 # The first one is declared as Package['jdk'], which other modules depend on.
 $jdk_versions = hiera("bigtop::jdk_versions", [8])
 
+# Major version of the JDK that bigtop-detect-javahome picks by default.
+# false keeps the default of bigtop-utils (Java 8).
+$default_java_version = hiera("bigtop::default_java_version", false)
+
 class jdk {
   $versions = $jdk_versions ? {
     Array   => $jdk_versions,
@@ -77,6 +81,15 @@ class jdk {
       name => $jdk_pkg_name,
       ensure => present,
       noop => $jdk_preinstalled,
+    }
+  }
+
+  # Components that do not have their own java_version setting (HBase, Hive, Spark,
+  # Flink and so on) find the JDK via bigtop-detect-javahome, which honors
+  # BIGTOP_JAVA_MAJOR in /etc/default/bigtop-utils.
+  if ($default_java_version) {
+    bigtop_utils::java_version { 'bigtop-utils':
+      version => $default_java_version,
     }
   }
 }

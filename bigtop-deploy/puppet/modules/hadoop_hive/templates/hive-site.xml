@@ -26,6 +26,13 @@
 
 <!-- Hive Execution Parameters -->
 
+<% if @hive_aux_jars_path %>
+<property>
+  <name>hive.aux.jars.path</name>
+  <value><%= @hive_aux_jars_path %></value>
+</property>
+<% end -%>
+
 <% if @hive_tez_container_size %>
 <property>
   <name>hive.tez.container.size</name>

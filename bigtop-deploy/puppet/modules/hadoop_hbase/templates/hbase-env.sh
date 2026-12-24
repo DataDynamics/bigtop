@@ -41,7 +41,9 @@ export HBASE_HEAPSIZE=<%= @heap_size %>
 # Below are what we set by default.  May only work with SUN JVM.
 # For more on why as well as other possible settings,
 # see http://wiki.apache.org/hadoop/PerformanceTuning
-export HBASE_OPTS="$HBASE_OPTS -ea -XX:+UseConcMarkSweepGC -XX:+CMSIncrementalMode"
+# The CMS collector options used here before were removed from the JDK (Java 14 and later
+# refuse to start with them), so the default collector of the JDK is used.
+export HBASE_OPTS="$HBASE_OPTS -ea"
 
 <% if @kerberos_realm != "" -%>
 # Secure Zookeeper settings

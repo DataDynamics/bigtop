@@ -69,6 +69,11 @@ bigtop::jdk_versions:
   - 8
   - 17
 
+# Major version of the JDK used by default (BIGTOP_JAVA_MAJOR in /etc/default/bigtop-utils).
+# Hadoop 3.5 artifacts are Java 17 bytecode, so every component that loads the Hadoop
+# jars (HBase, Hive, Tez, Spark, Flink) has to run on Java 17 as well.
+bigtop::default_java_version: 17
+
 # Test-only variable controls if user hdfs' sshkeys should be installed to allow
 # for passwordless login across the cluster. Required by some integration tests
 #hadoop::common_hdfs::testonly_hdfs_sshkeys: "no"
@@ -162,6 +167,11 @@ hcatalog::webhcat::server::kerberos_realm: "%{hiera('kerberos::site::realm')}"
 spark::common::master_host: "%{hiera('bigtop::hadoop_head_node')}"
 spark::common::spark_sql_warehouse_dir: "/user/spark/spark-warehouse"
 spark::common::spark_hive_server2_thrift_port: 12000
+# The Hive client built into Spark (2.3) cannot talk to a Hive 4 metastore. On nodes where
+# Spark uses the metastore of the hive package, uncomment the lines below so that Spark
+# loads the client of the installed Hive instead.
+# spark::common::hive_metastore_version: "4.1.0"
+# spark::common::hive_metastore_jars_path: "file:///usr/lib/hive/lib/*.jar"
 # to deploy spark thrift server with hive, you should uncomment the line below
 # spark::common::spark_thrift_server_without_hive: false
 spark::common::spark_hadoop_javax_jdo_option_ConnectionURL: "jdbc:derby:;databaseName=/var/lib/spark/metastore_db;create=true"
@@ -186,6 +196,9 @@ hadoop_hive::common_config::kerberos_realm: "%{hiera('kerberos::site::realm')}"
 hadoop_hive::common_config::metastore_uris: "thrift://%{hiera('bigtop::hadoop_head_node')}:9083"
 # set this to true in production to avoid potential metastore corruption
 hadoop_hive::common_config::metastore_schema_verification: false
+# Hive tasks still use commons-collections 3, which Hadoop 3.5 no longer ships,
+# so the jar bundled with Hive is sent along with the tasks.
+hadoop_hive::common_config::hive_aux_jars_path: "file:///usr/lib/hive/lib/commons-collections-3.2.2.jar"
 hadoop_hive::common_config::server2_sleep_interval_between_start_attempts: "1s"
 
 # Java to run Hadoop. Hadoop 3.5 requires Java 17 or later.

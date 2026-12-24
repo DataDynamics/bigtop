@@ -18,3 +18,9 @@
 # to which the daemon binds.
 #
 #PORT=
+
+# The Tez execution engine needs the Tez jars on the classpath of HiveServer2.
+# Hive only bundles tez-api, so pick up the rest from the tez package when it is installed.
+if [ -d /usr/lib/tez ]; then
+  export HADOOP_CLASSPATH="/usr/lib/tez/*:/usr/lib/tez/lib/*${HADOOP_CLASSPATH:+:${HADOOP_CLASSPATH}}"
+fi
