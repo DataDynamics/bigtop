@@ -146,12 +146,34 @@ class spark {
 
   class yarn_slave {
     include spark::yarn_shuffle
+    include spark::python
     include spark::datanucleus
   }
 
   class yarn_shuffle {
     package { 'spark-yarn-shuffle':
       ensure => latest,
+    }
+  }
+
+  # PySpark needs Python 3.10 or later on the client and on every node that runs
+  # executors. python3 is 3.6 on EL8 and 3.9 on EL9, so python3.11 is used there.
+  # spark::common::pyspark_python overrides the interpreter (PYSPARK_PYTHON) and
+  # spark::common::pyspark_python_package the package that provides it.
+  class python {
+    $el_with_old_python = ($operatingsystem =~ /(?i:(centos|redhat|rocky|almalinux|oraclelinux))/
+      and versioncmp($operatingsystemmajrelease, '9') <= 0)
+    $default_interpreter = $el_with_old_python ? {
+      true    => 'python3.11',
+      default => false,
+    }
+    $interpreter = hiera('spark::common::pyspark_python', $default_interpreter)
+    $package = hiera('spark::common::pyspark_python_package', $interpreter)
+
+    if ($package) {
+      package { $package:
+        ensure => installed,
+      }
     }
   }
 
@@ -231,6 +253,8 @@ class spark {
 ### The addition is tracked by BIGTOP-2154
 ### The real fix will come in BIGTOP-2268
     include spark::datanucleus
+    include spark::python
+    $pyspark_python = $spark::python::interpreter
 
     package { 'spark-core':
       ensure => latest,

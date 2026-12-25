@@ -172,6 +172,10 @@ spark::common::spark_hive_server2_thrift_port: 12000
 # loads the client of the installed Hive instead.
 # spark::common::hive_metastore_version: "4.1.0"
 # spark::common::hive_metastore_jars_path: "file:///usr/lib/hive/lib/*.jar"
+# PySpark needs Python 3.10 or later. On EL8 and EL9 the Puppet module installs python3.11
+# and points PYSPARK_PYTHON at it. Uncomment the lines below to use another interpreter.
+# spark::common::pyspark_python: "python3.12"
+# spark::common::pyspark_python_package: "python3.12"
 # to deploy spark thrift server with hive, you should uncomment the line below
 # spark::common::spark_thrift_server_without_hive: false
 spark::common::spark_hadoop_javax_jdo_option_ConnectionURL: "jdbc:derby:;databaseName=/var/lib/spark/metastore_db;create=true"

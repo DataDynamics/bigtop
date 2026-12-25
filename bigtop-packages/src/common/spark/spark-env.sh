@@ -29,6 +29,13 @@ export SPARK_LIBRARY_PATH=${SPARK_LIBRARY_PATH:-${SPARK_HOME}/lib}
 export SCALA_LIBRARY_PATH=${SCALA_LIBRARY_PATH:-${SPARK_HOME}/lib}
 
 export SPARK_DIST_CLASSPATH=$(hadoop classpath)
+
+# PySpark needs Python 3.10 or later. Where python3 is older (EL8, EL9), use the
+# python3.11 that spark-python depends on there, unless PYSPARK_PYTHON is already set.
+if [ -z "$PYSPARK_PYTHON" ] && [ -x /usr/bin/python3.11 ] && \
+   ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then
+  export PYSPARK_PYTHON=/usr/bin/python3.11
+fi
 export SPARK_LIBRARY_PATH=$SPARK_LIBRARY_PATH:${HADOOP_HOME}/lib/native
 
 export STANDALONE_SPARK_MASTER_HOST=`hostname -f`

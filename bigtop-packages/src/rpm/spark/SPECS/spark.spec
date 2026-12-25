@@ -119,9 +119,14 @@ Server for Spark worker
 %package -n %{spark_pkg_name}-python
 Summary: Python client for Spark
 Group: Development/Libraries
-# No python dependency. You might need to install Python by yourself.
+# No python dependency in general. You might need to install Python by yourself.
 # See BIGTOP-4052 for details.
 Requires: %{spark_pkg_name}-core = %{version}-%{release}
+# PySpark needs Python 3.10 or later, but python3 is 3.6 on EL8 and 3.9 on EL9,
+# so pull in the python3.11 that those distributions provide in AppStream.
+%if 0%{?rhel} && 0%{?rhel} <= 9
+Requires: python3.11
+%endif
 
 %description -n %{spark_pkg_name}-python
 Includes PySpark, an interactive Python shell for Spark, and related libraries

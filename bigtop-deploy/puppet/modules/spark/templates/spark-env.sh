@@ -40,3 +40,8 @@ export SPARK_WORKER_PORT=<%= @worker_port %>
 export SPARK_WORKER_WEBUI_PORT=<%= @worker_ui_port %>
 
 export SPARK_DIST_CLASSPATH=$(hadoop classpath)
+<% if @pyspark_python -%>
+
+# PySpark needs Python 3.10 or later, which the python3 of this distribution is not.
+export PYSPARK_PYTHON=${PYSPARK_PYTHON:-<%= @pyspark_python %>}
+<% end -%>
