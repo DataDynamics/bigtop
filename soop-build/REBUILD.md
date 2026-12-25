@@ -272,7 +272,8 @@ find $B/ws-el8/bigtop/output -name '*.rpm' -not -name '*.src.rpm' | grep -vc el8
 
 ### 12.5 EL8 미해결 사항
 
-- 빌드만 했고 RHEL 8에 설치·기동하는 시험은 하지 않았다. Rocky 8에서 만든 RPM이다.
+- Rocky 8 컨테이너 한 대에 Puppet으로 설치해 기동과 스모크 테스트까지 했다(2026-12-25). 실제 RHEL 8, 다중 노드, Kerberos, SparkR은 시험하지 않았다.
+- PySpark는 EL8 기본 Python으로 동작하지 않는다. 13절의 수정이 들어 있다.
 - `Dockerfile.slaves-el8`의 gcc-toolset-9, pandoc 단계는 이미지 재빌드로 검증하지 않았다(12.2).
 
 ### 12.6 정리 (필요할 때만)
@@ -280,3 +281,51 @@ find $B/ws-el8/bigtop/output -name '*.rpm' -not -name '*.src.rpm' | grep -vc el8
 ```bash
 $DK rm -f bigtop-build-el8
 ```
+
+## 13. PySpark와 Python 버전 (EL8, EL9)
+
+Spark 4.1의 PySpark는 Python 3.10 이상이 필요한데 `python3`가 EL8은 3.6, EL9은 3.9다. 그대로 두면 import 단계에서 실패한다.
+
+| OS | 기본 `python3` | 증상 |
+|---|---|---|
+| EL8 | 3.6.8 | `ModuleNotFoundError: No module named 'importlib.resources'` |
+| EL9 | 3.9 | `TypeError: unsupported operand type(s) for \|: 'type' and 'type'` |
+
+두 배포판 모두 AppStream에 `python3.11`이 있어서 그것을 쓰도록 세 군데를 고쳤다(RHEL 계열 9 이하에만 적용).
+
+| 파일 | 내용 |
+|---|---|
+| `bigtop-packages/src/rpm/spark/SPECS/spark.spec` | `spark-python`에 `Requires: python3.11` |
+| `bigtop-packages/src/common/spark/spark-env.sh` | `PYSPARK_PYTHON`이 비어 있고 `python3`가 3.10 미만이며 `/usr/bin/python3.11`이 있으면 `PYSPARK_PYTHON=/usr/bin/python3.11` (`/etc/spark/conf.dist/spark-env.sh`로 패키징된다) |
+| `bigtop-deploy/puppet/modules/spark/manifests/init.pp`, `templates/spark-env.sh` | `spark::python` 클래스가 `python3.11`을 설치하고 `spark-env.sh`에 `export PYSPARK_PYTHON=${PYSPARK_PYTHON:-python3.11}`을 넣는다. 실행기가 도는 `spark-yarn-slave` 노드에도 설치된다 |
+
+다른 인터프리터를 쓰려면 hiera에서 바꾼다(`bigtop-deploy/puppet/hieradata/bigtop/cluster.yaml`에 주석으로 예시가 있다). 패키지 이름을 따로 주지 않으면 인터프리터 이름과 같은 패키지를 설치한다.
+
+```yaml
+spark::common::pyspark_python: "python3.12"
+spark::common::pyspark_python_package: "python3.12"
+```
+
+작업 하나만 바꿀 때는 실행 환경에서 `PYSPARK_PYTHON`을 지정하면 된다. 이미 값이 있으면 위 설정은 건드리지 않는다.
+
+확인(Spark가 설치된 노드에서):
+
+```bash
+rpm -q --requires spark-python | grep python3.11
+grep PYSPARK_PYTHON /etc/spark/conf/spark-env.sh
+cat > /tmp/p.py <<'EOF'
+import sys
+from pyspark.sql import SparkSession
+spark = SparkSession.builder.getOrCreate()
+print("PYRESULT", sys.version_info[:2], spark.range(100).selectExpr("sum(id)").first()[0])
+spark.stop()
+EOF
+spark-submit --master yarn /tmp/p.py 2>/dev/null | grep PYRESULT     # PYRESULT (3, 11) 4950
+```
+
+검증 범위(2026-12-25, Rocky 8 노드 한 대): 새 저장소에서 `spark-python`을 설치하면 `python3.11`이 의존성으로 함께 설치됐고, Puppet 설정으로도, 패키지 기본 `spark-env.sh`만으로도 PySpark가 local과 YARN에서 Python 3.11로 동작했다.
+
+남은 것:
+
+- Rocky 9 쪽(`$B/ws/bigtop/output`)의 Spark RPM은 이 수정 뒤에 다시 빌드하지 않았다. EL9에 반영하려면 `spark`만 다시 빌드한다(5절). Puppet 수정도 EL9 노드에는 적용해 보지 않았다.
+- Spark RPM의 버전·릴리스(`4.1.4-1`)를 올리지 않았으므로, 이전 빌드를 설치한 노드는 `dnf upgrade`로 바뀌지 않는다. `dnf reinstall spark-python` 또는 삭제 후 재설치가 필요하다.
